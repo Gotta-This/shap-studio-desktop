@@ -9,8 +9,10 @@ struct Running(Arc<AtomicUsize>);
 struct CountGuard(Arc<AtomicUsize>);
 impl Drop for CountGuard { fn drop(&mut self) { self.0.fetch_sub(1,Ordering::SeqCst); } }
 static QUICKSHOT_CAPTURE_IN_PROGRESS:AtomicBool=AtomicBool::new(false);
+static QUICKSHOT_SHUTDOWN_STARTED:AtomicBool=AtomicBool::new(false);
 
 fn app_log_path() -> PathBuf {
+    if let Some(path)=std::env::var_os("RESEARCH_V3_APP_LOG") { return PathBuf::from(path); }
     #[cfg(target_os="windows")]
     { return std::env::var_os("LOCALAPPDATA").or_else(||std::env::var_os("APPDATA")).map(PathBuf::from).unwrap_or_else(||PathBuf::from("." )).join("ResearchDataTools").join("logs").join("app.log"); }
     #[cfg(target_os="macos")]
@@ -722,12 +724,19 @@ fn bundled_quickshot_executable() -> Option<PathBuf> {
     { None }
 }
 fn stop_quickshot_daemon() {
+    // Closing the main window also raises ExitRequested and Exit. Cleanup is
+    // process-wide so those events must not launch duplicate shutdown helpers.
+    if QUICKSHOT_SHUTDOWN_STARTED.swap(true,Ordering::SeqCst) { return; }
+    write_app_log("Stopping QuickShot daemon (once)");
     #[cfg(target_os="windows")]
     {
+        use std::os::windows::process::CommandExt;
         if let Some(path)=bundled_quickshot_executable() {
             let escaped=path.to_string_lossy().replace('\'',"''");
             let script=format!("$target='{}'; Get-CimInstance Win32_Process -Filter \"Name='quickshot.exe'\" | Where-Object {{$_.ExecutablePath -eq $target}} | ForEach-Object {{Stop-Process -Id $_.ProcessId -Force}}",escaped);
-            let _=Command::new("powershell").args(["-NoProfile","-NonInteractive","-Command",&script]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+            let _=Command::new("powershell").args(["-NoProfile","-NonInteractive","-WindowStyle","Hidden","-Command",&script])
+                .creation_flags(0x08000000) // CREATE_NO_WINDOW: redirected output alone does not hide a console.
+                .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
         }
     }
     #[cfg(target_os="macos")]
@@ -785,7 +794,7 @@ fn main() {
     tauri::Builder::default().manage(Running::default()).manage(Arc::new(engine::Engine::default())).plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::init())
       .plugin(tauri::plugin::Builder::<_, ()>::new("quickshot-cleanup").on_event(|_,event| {
           if matches!(event, tauri::RunEvent::ExitRequested{..} | tauri::RunEvent::Exit) {
-              write_app_log("Application exit requested; stopping QuickShot daemon");
+              write_app_log("Application exit requested");
               stop_quickshot_daemon();
           }
       }).build())
@@ -797,7 +806,7 @@ fn main() {
           if let tauri::WindowEvent::CloseRequested{..}=event {
               ui_review::record_close(window);
               if window.label() == "main" {
-                  write_app_log("Main window closing; stopping QuickShot daemon");
+                  write_app_log("Main window closing");
                   stop_quickshot_daemon();
                   window.app_handle().exit(0);
               }

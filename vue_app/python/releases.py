@@ -13,8 +13,8 @@ from urllib.request import Request, urlopen
 import certifi
 from release_assets import versioned_name
 
-# v3.2.40 Generate fresh numeric simulations by default; fixed seeds are opt-in.
-VERSION = "3.2.40"
+# v3.2.41 Hide Windows shutdown helpers and run QuickShot cleanup only once.
+VERSION = "3.2.41"
 REPO = "Gotta-This/shap-studio-desktop"
 PREFIX = f"https://github.com/{REPO}/releases/download/"
 
