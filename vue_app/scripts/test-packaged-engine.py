@@ -4,8 +4,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import time
+from packaged_test_profile import temporary_profile
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -15,7 +15,7 @@ binary = Path(sys.argv[1]).resolve()
 if not binary.is_file():
     raise SystemExit('Embedded engine does not exist: ' + str(binary))
 
-with tempfile.TemporaryDirectory(prefix='dbq-v3-packaged-') as tmp:
+with temporary_profile() as tmp:
     env = {**os.environ, 'RESEARCH_V3_PROFILE': tmp, 'MPLCONFIGDIR': tmp + '/mpl', 'MPLBACKEND': 'Agg', 'PYTHONUTF8': '1'}
 
     def call(method, params=None):
