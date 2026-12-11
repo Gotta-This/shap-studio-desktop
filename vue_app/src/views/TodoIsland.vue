@@ -34,7 +34,7 @@ const storedIslandCenterX = Number(localStorage.getItem("todo-island-position-ce
 const islandCenterX = ref(Number.isFinite(storedIslandCenterX) ? storedIslandCenterX : null);
 const categoryRows = ref<{ value: number; count: number }[]>(loadStored("todo-island-category-rows", [{ value: 1, count: 28 }, { value: 0, count: 93 }]));
 const categorySeed = ref(Number(localStorage.getItem("todo-island-category-seed") || "12"));
-const numeric = reactive(loadStored("todo-island-numeric", { n: 70, mean: 27.92, sd: 14.87, digits: 0, lower: null as number | null, upper: null as number | null, mode: "target", seed: 12 }));
+const numeric = reactive({ fixedSeed: false, ...loadStored("todo-island-numeric", { n: 70, mean: 27.92, sd: 14.87, digits: 0, lower: null as number | null, upper: null as number | null, mode: "target", seed: 12 }) });
 type CalculatorOperator = "+" | "−" | "×" | "÷";
 type CalculatorState = {
   display: string;
@@ -416,7 +416,8 @@ async function generateShortcut() {
   shortcutResult.value = null;
   try {
     const kind = shortcutTool.value === "category" ? "category" : "numeric";
-    const params = kind === "category" ? { rows: categoryRows.value, seed: categorySeed.value } : clone(numeric);
+    const { fixedSeed, ...numericParams } = clone(numeric);
+    const params = kind === "category" ? { rows: categoryRows.value, seed: categorySeed.value } : { ...numericParams, seed: fixedSeed ? numericParams.seed : null };
     await startJob(kind, params, "todo-island");
     if (shortcutJob.value.error) throw new Error(shortcutJob.value.error);
     shortcutResult.value = shortcutJob.value.result;
@@ -764,7 +765,9 @@ onUnmounted(() => {
             <label class="todo-island-mini-field"><span>随机种子</span><Input v-model.number="categorySeed" type="number" /></label>
           </template>
           <template v-else-if="shortcutTool === 'numeric'">
-            <div class="todo-island-numeric-grid"><label><span>例数</span><Input v-model.number="numeric.n" type="number" min="2" max="5000" /></label><label><span>均数</span><Input v-model.number="numeric.mean" type="number" step="any" /></label><label><span>标准差</span><Input v-model.number="numeric.sd" type="number" min="0" step="any" /></label><label><span>随机种子</span><Input v-model.number="numeric.seed" type="number" /></label></div>
+            <div class="todo-island-numeric-grid"><label><span>例数</span><Input v-model.number="numeric.n" type="number" min="2" max="5000" /></label><label><span>均数</span><Input v-model.number="numeric.mean" type="number" step="any" /></label><label><span>标准差</span><Input v-model.number="numeric.sd" type="number" min="0" step="any" /></label><label v-if="numeric.fixedSeed"><span>随机种子</span><Input v-model.number="numeric.seed" type="number" /></label></div>
+            <label class="flex items-center gap-2"><Checkbox v-model="numeric.fixedSeed" />固定随机种子（复现结果）</label>
+            <small>{{ numeric.fixedSeed ? '相同参数和种子生成相同数值及顺序。' : '每次重新随机生成。' }}</small>
           </template>
           <template v-else>
             <div class="todo-island-calculator-display" aria-live="polite"><span>{{ calculator.expression || '输入数字开始' }}</span><strong>{{ calculator.display }}</strong></div>

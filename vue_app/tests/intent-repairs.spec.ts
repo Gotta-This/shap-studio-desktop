@@ -39,7 +39,7 @@ test("range generation ignores cleared hidden targets and reports only applicabl
   await range(page);
   await page.getByLabel("数值下限", { exact: true }).fill("1");
   await page.getByLabel("数值上限", { exact: true }).fill("100");
-  await page.locator("#numeric-seed").fill("");
+  await expect(page.getByRole("checkbox", { name: "固定随机种子（复现结果）" })).not.toBeChecked();
   const started = page.waitForResponse(
     (r) =>
       r.url().endsWith("/api/bridge") &&

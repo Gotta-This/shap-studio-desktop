@@ -59,6 +59,7 @@ const numeric = reactive({
   mode: "target",
   seed: 12,
 });
+const fixedNumericSeed = ref(false);
 const numericValues = computed(() => {
   const result =
     tool.value === "category" ? categoryResult.value : numericResult.value;
@@ -133,7 +134,7 @@ onUnmounted(() => { if (generationCopiedTimer) clearTimeout(generationCopiedTime
 <template>
   <section class="tools-page">
     <PageHeading :title="current.name" :subtitle="current.desc"
-      ><Badge variant="secondary">本机计算 · 可复现</Badge></PageHeading
+      ><Badge variant="secondary">{{ tool === 'numeric' && !fixedNumericSeed ? '本机计算 · 每次随机' : '本机计算 · 可复现' }}</Badge></PageHeading
     >
     <div class="tool-layout">
       <div class="panel">
@@ -296,6 +297,12 @@ onUnmounted(() => { if (generationCopiedTimer) clearTimeout(generationCopiedTime
               </div>
             </div>
             <div class="form-field">
+              <label class="flex items-center gap-2">
+                <Checkbox v-model="fixedNumericSeed" />固定随机种子（复现结果）
+              </label>
+              <small>默认每次重新随机。勾选后，相同参数和种子会生成相同数值及顺序。</small>
+            </div>
+            <div v-if="fixedNumericSeed" class="form-field">
               <Label for="numeric-seed">随机种子</Label
               ><Input
                 id="numeric-seed"
@@ -309,7 +316,7 @@ onUnmounted(() => { if (generationCopiedTimer) clearTimeout(generationCopiedTime
             </p>
             <Button
               :disabled="busy"
-              @click="run('tool.numeric', numeric, (r) => (numericResult = r))"
+              @click="run('tool.numeric', { ...numeric, seed: fixedNumericSeed ? numeric.seed : null }, (r) => (numericResult = r))"
               ><Play :size="14" />{{
                 busy ? "正在生成…" : generationCopied ? "已自动复制" : "生成模拟数据"
               }}</Button
